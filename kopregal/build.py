@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Bauanleitung Kopregal 20 Fächer: erzeugt HTML mit SVG-Zeichnungen (Hausstil architekt schmitz).
 
-Aufruf: python3 build.py <fonts_dir> <logo_svg_or_-> <out_html>
+Aufruf: python3 build.py <fonts_dir> <logo_svg | - für ohne Bürokopf> <out_html>
 """
 import base64
 import math
@@ -13,23 +13,28 @@ DATUM = "02.12.2026"
 PT = 0.3528  # mm je pt
 
 # ---------------------------------------------------------------- Konstruktionsmaße (mm)
-T = 12.0          # Materialdicke Eiche massiv
-B, H, D = 444.0, 632.0, 105.0
-FB, FH = 96.0, 112.0          # lichte Fachbreite / Fachhöhe
+T = 11.0          # Materialdicke Eiche massiv (aus Außen- und Fachmaßen errechnet)
+B, H, D = 455.0, 666.0, 112.0
+FB, FH = 100.0, 120.0         # lichte Fachbreite / Fachhöhe (Herstellerangabe 10 x 12 cm)
 RW = 6.0                       # Rückwand Furniersperrholz
-FALZ = 6.0                     # Falz 6 x 6
+FW = 6.0                       # Falzbreite (in die Materialdicke)
+FT = 12.0                      # Falztiefe von hinten: Rückwand 6 + Fuge 6
+LIP = T - FW                   # verbleibende Lippe 5
 NUT = 4.0                      # Nuttiefe in Rahmen
 STOP = 5.0                     # Nut vorn gestoppt
-DI = D - RW                    # Tiefe Innenteile 99
-SL = DI / 2                    # Schlitztiefe 49,5
+DI = D - FT                    # Tiefe Innenteile 100 (= Fachtiefe)
+SL = DI / 2                    # Schlitztiefe 50
 COLS, ROWS = 4, 5
 XS = [T + i * (FB + T) for i in range(COLS)]          # linke Lichtkante je Spalte
 YS = [T + j * (FH + T) for j in range(ROWS)]          # untere Lichtkante je Reihe (von unten)
 DIV_X = [x + FB for x in XS[:-1]]                     # linke Kante Trennwände (Korpusmaß)
 SHF_Y = [y + FH for y in YS[:-1]]                     # Unterkante Fachböden (Korpusmaß)
-LF = B - 2 * T + 2 * NUT                              # Fachboden 428
-LT = H - 2 * T + 2 * NUT                              # Trennwand 616
-RW_B, RW_H = B - 2 * T + 2 * FALZ - 1, H - 2 * T + 2 * FALZ - 1   # 431 x 619
+LF = B - 2 * T + 2 * NUT                              # Fachboden 441
+LT = H - 2 * T + 2 * NUT                              # Trennwand 652
+RW_B, RW_H = B - 2 * LIP - 1, H - 2 * LIP - 1         # Rückwand 444 x 655
+HL_L, HL_H = RW_B, 40.0                               # Aufhängeleiste 444 x 40 x 6
+HL_Y = H - LIP - 1 - HL_H                             # Unterkante Aufhängeleiste 620
+BO_X, BO_Y = T + FB / 2, 640.0                        # Bohrung Fach A1 (D1 gespiegelt)
 
 
 def fmt(v):
@@ -168,7 +173,7 @@ def section_mark(svg, x, y, letter, dx, dy):
 
 # ================================================================ Seite 1: Ansicht, Schnitte
 def page1():
-    g = Svg(165, 192)
+    g = Svg(165, 194)
     s = 0.2
     v = View(g, 22, 13 + H * s, s)
     label(g, 0, 3.5, "Ansicht von vorn", "1:5")
@@ -206,45 +211,46 @@ def page1():
     g.line(xa, v.Y(H) - 2.5, xa, v.Y(0) + 2.5, w=0.15, dash="4 0.8 0.6 0.8")
     yb = v.Y(YS[2] + FH * 0.3)
     section_mark(g, v.X(0) - 9, yb, "B", 0, 1)
-    section_mark(g, v.X(B) + 21, yb, "B", 0, 1)
+    section_mark(g, v.X(B) + 19, yb, "B", 0, 1)
     g.line(v.X(0) - 4, yb, v.X(B) + 2, yb, w=0.15, dash="4 0.8 0.6 0.8")
 
     # ---------------- Schnitt A-A (z nach rechts = Tiefe, vorn links)
-    ox = 141
+    ox = 139
     a = View(g, ox, v.oy, s)
     label(g, ox - 4, 3.5, "Schnitt A-A", "1:5")
-    a.poly([(0, 0), (D, 0), (D, FALZ), (DI, FALZ), (DI, T), (0, T)], **WOOD)
-    a.poly([(0, H), (D, H), (D, H - FALZ), (DI, H - FALZ), (DI, H - T), (0, H - T)], **WOOD)
-    a.rect(DI, FALZ + 0.5, D, H - FALZ - 0.5, **PLY)
+    a.poly([(0, 0), (D, 0), (D, LIP), (DI, LIP), (DI, T), (0, T)], **WOOD)
+    a.poly([(0, H), (D, H), (D, H - LIP), (DI, H - LIP), (DI, H - T), (0, H - T)], **WOOD)
+    a.rect(DI, LIP + 0.5, DI + RW, H - LIP - 0.5, **PLY)
+    a.rect(DI + RW, HL_Y, D, HL_Y + HL_H, **WOOD)
     for y in SHF_Y:
         a.rect(0, y, DI, y + T, **WOOD)
     a.line(0, T, 0, H - T, w=0.3)  # Vorderkante Trennwand dahinter
-    a.dim_h([0, DI, D], 0, a.Y(0) + 6, shift={1: 2.2})
+    a.dim_h([0, DI, D], 0, a.Y(0) + 6, shift={1: 1.2})
     a.dim_h([0, D], 0, a.Y(0) + 12)
     g.text(a.X(0), a.Y(0) + 17.5, "vorn", pt=6, c="#666")
     g.text(a.X(D), a.Y(0) + 17.5, "Wand", pt=6, c="#666", anchor="end")
 
     # ---------------- Schnitt B-B (Grundriss, vorn unten)
-    top = 166
+    top = 169
     label(g, 0, top - 4.5, "Schnitt B-B", "1:5")
     p = View(g, 22, top + D * s, s)   # y = Tiefe z, z=0 vorn unten
     for side in (0, 1):
         if side == 0:
-            pts = [(0, 0), (T, 0), (T, DI), (FALZ, DI), (FALZ, D), (0, D)]
+            pts = [(0, 0), (T, 0), (T, DI), (LIP, DI), (LIP, D), (0, D)]
         else:
-            pts = [(B, 0), (B - T, 0), (B - T, DI), (B - FALZ, DI), (B - FALZ, D), (B, D)]
+            pts = [(B, 0), (B - T, 0), (B - T, DI), (B - LIP, DI), (B - LIP, D), (B, D)]
         p.poly(pts, **WOOD)
     for x in DIV_X:
         p.rect(x, 0, x + T, DI, **WOOD)
-    p.rect(FALZ + 0.5, DI, B - FALZ - 0.5, D, **PLY)
+    p.rect(LIP + 0.5, DI, B - LIP - 0.5, DI + RW, **PLY)
     p.line(T, 0, B - T, 0, w=0.25)  # Vorderkante Fachboden darunter
     p.dim_v([0, DI, D], 0, p.X(0) - 6, shift={1: -2.4})
     p.dim_v([0, D], 0, p.X(0) - 12)
     g.text(p.X(B) + 2, p.Y(0) + 0.8, "vorn", pt=6, c="#666")
     g.text(p.X(B) + 2, p.Y(D) + 0.8, "Wand", pt=6, c="#666")
-    note(g, p.X(DIV_X[2] + 6), p.Y(DI * 0.4), p.X(B) + 16, p.Y(DI * 0.4), "Trennwand 12")
-    note(g, p.X(B - FALZ - 2), p.Y(D - 3), p.X(B) + 16, p.Y(D) + 5, "Falz 6 × 6, Rückwand 6")
-    note(g, p.X(B - 4), p.Y(DI * 0.15), p.X(B) + 16, p.Y(DI * 0.15), "Seite 12")
+    note(g, p.X(DIV_X[2] + 6), p.Y(DI * 0.4), p.X(B) + 16, p.Y(DI * 0.4), "Trennwand 11")
+    note(g, p.X(B - LIP - 3), p.Y(DI + 3), p.X(B) + 16, p.Y(D) + 5, "Rückwand 6 im Falz 6 × 12")
+    note(g, p.X(B - 4), p.Y(DI * 0.15), p.X(B) + 16, p.Y(DI * 0.15), "Seite 11")
     return g.render()
 
 
@@ -253,24 +259,26 @@ def page2():
     g = Svg(165, 242)
     # ---------- D1 Horizontalschnitt Anschluss Fachboden an Seite, M 1:1
     label(g, 0, 3.5, "Detail 1 · Fachboden an Seite", "1:1")
-    v = View(g, 14, 18 + D, 1.0)   # x quer, y = Tiefe (vorn unten, Wand oben)
+    v = View(g, 14, 16 + D, 1.0)   # x quer, y = Tiefe (vorn unten, Wand oben)
     xe = 46  # Bruchkante
-    v.poly([(0, 0), (T, 0), (T, STOP), (T - NUT, STOP), (T - NUT, DI), (FALZ, DI), (FALZ, D), (0, D)], **WOOD)
+    v.poly([(0, 0), (T, 0), (T, STOP), (T - NUT, STOP), (T - NUT, DI), (LIP, DI), (LIP, D), (0, D)], **WOOD)
     v.poly([(T, 0), (xe, 0), (xe, DI), (T - NUT, DI), (T - NUT, STOP), (T, STOP)], fill="#F5F5F5", w=0.4)
-    v.poly([(FALZ + 0.5, DI), (xe, DI), (xe, D), (FALZ + 0.5, D)], **PLY)
+    v.poly([(LIP + 0.5, DI), (xe, DI), (xe, DI + RW), (LIP + 0.5, DI + RW)], **PLY)
+    g.line(v.X(LIP), v.Y(D), v.X(xe), v.Y(D), w=0.15, dash="3 0.8 0.6 0.8")
     breakline_v(g, v.X(xe), v.Y(0), v.Y(D))
     v.dim_h([0, T - NUT, T], 0, v.Y(0) + 6, shift={1: 1.6})
-    v.dim_h([0, FALZ, T], D, v.Y(D) - 6)
-    v.dim_v([0, STOP, DI, D], 0, v.X(0) - 6)
+    v.dim_h([0, LIP, T], D, v.Y(D) - 6)
+    v.dim_v([0, STOP, DI, DI + RW, D], 0, v.X(0) - 6)
     tx = v.X(xe) + 6
-    note(g, v.X(25), v.Y(D - 3), tx, v.Y(D - 3), "Rückwand 6, im Falz 6 × 6")
-    note(g, v.X(3), v.Y(80), tx, v.Y(75), "Seite, Eiche 12")
-    note(g, v.X(30), v.Y(50), tx, v.Y(50), "Fachboden, Eiche 12")
-    note(g, v.X(T - 2), v.Y(30), tx, v.Y(30), "Nut 12 × 4, von hinten gefräst")
+    note(g, v.X(25), v.Y(DI + 3), tx, v.Y(DI + 3), "Rückwand 6, im Falz 6 × 12")
+    g.text(tx + 1, v.Y(D) + 0.3, "Fuge 6 zur Wand, Raum für Aufhängeleiste", pt=6, c="#666")
+    note(g, v.X(3), v.Y(80), tx, v.Y(75), "Seite, Eiche 11")
+    note(g, v.X(30), v.Y(50), tx, v.Y(50), "Fachboden, Eiche 11")
+    note(g, v.X(T - 2), v.Y(30), tx, v.Y(30), "Nut 11 × 4, von hinten gefräst")
     note(g, v.X(T - 1.5), v.Y(2.5), tx, v.Y(10), "Ausklinkung 4 × 5 am Fachboden")
     for i, t_ in enumerate(("Nut endet 5 mm vor der Vorderkante,", "Nutende eckig ausstechen")):
         g.text(tx + 1, v.Y(10) + 3.6 + i * 2.6, t_, pt=6, c="#666")
-    g.text(v.X(0) - 8, v.Y(0) + 13, "Horizontalschnitt in Höhe eines Fachbodens, vorn unten, Wand oben",
+    g.text(v.X(0) - 8, v.Y(0) + 12, "Horizontalschnitt in Höhe eines Fachbodens, vorn unten, Wand oben",
            pt=6, c="#666")
 
     # ---------- D2 Gehrungsecke mit Gehrungsfedern
@@ -286,7 +294,7 @@ def page2():
     c.dim_h([0, T], 0, c.Y(0) + 6)
     c.dim_v([0, T], 0, c.X(0) - 6)
     note(g, c.X(3), c.Y(3), c.X(L) - 6, c.Y(L) + 3, "Gehrungsfeder")
-    g.text(c.X(L) - 5, c.Y(L) + 6.4, "3 mm, Schenkel 12", pt=6, c="#666")
+    g.text(c.X(L) - 5, c.Y(L) + 6.4, "3 mm, Schenkel 11", pt=6, c="#666")
     g.text(c.X(0) - 8, c.Y(0) + 11.5, "Ansicht von vorn, Feder verdeckt", pt=6, c="#666")
     sv = View(g, x0 - 8, 88, 0.5)
     sv.rect(0, 0, D, 36, w=0.4, fill="#F5F5F5")
@@ -299,44 +307,45 @@ def page2():
     g.text(sv.X(0), sv.Y(0) + 14.1, "Maße bis Federmitte, ab Vorderkante", pt=6, c="#666")
 
     # ---------- D3 Kreuzschlitz (Steckverbindung), M 1:2
-    R2 = 146
+    R2 = 148
     label(g, 0, R2 + 3.5, "Detail 3 · Kreuzschlitz", "1:2")
     s = 0.5
     Lp = 70
     f = View(g, 8, R2 + 14 + DI * s, s)
-    f.poly([(0, 0), (Lp, 0), (Lp, DI), (41, DI), (41, DI - SL), (29, DI - SL), (29, DI), (0, DI)],
+    f.poly([(0, 0), (Lp, 0), (Lp, DI), (29 + T, DI), (29 + T, DI - SL), (29, DI - SL), (29, DI), (0, DI)],
            fill="#F5F5F5", w=0.4)
     breakline_v(g, f.X(0), f.Y(0), f.Y(DI))
     breakline_v(g, f.X(Lp), f.Y(0), f.Y(DI))
-    f.dim_h([29, 41], DI, f.Y(DI) - 4)
+    f.dim_h([29, 29 + T], DI, f.Y(DI) - 4)
     f.dim_v([0, DI - SL, DI], Lp, f.X(Lp) + 4, right=True)
     g.text(f.X(0), f.Y(0) + 5, "Fachboden: Schlitz von hinten", pt=6.5)
     g.text(f.X(0), f.Y(0) + 7.8, "Draufsicht, hinten oben", pt=6, c="#666")
     t = View(g, 58, R2 + 14 + DI * s, s)
-    t.poly([(0, 0), (29, 0), (29, SL), (41, SL), (41, 0), (Lp, 0), (Lp, DI), (0, DI)],
+    t.poly([(0, 0), (29, 0), (29, SL), (29 + T, SL), (29 + T, 0), (Lp, 0), (Lp, DI), (0, DI)],
            fill="#F5F5F5", w=0.4)
     breakline_v(g, t.X(0), t.Y(0), t.Y(DI))
     breakline_v(g, t.X(Lp), t.Y(0), t.Y(DI))
-    t.dim_h([29, 41], 0, t.Y(0) + 4, below=True)
+    t.dim_h([29, 29 + T], 0, t.Y(0) + 4, below=True)
     t.dim_v([0, SL, DI], Lp, t.X(Lp) + 4, right=True)
     g.text(t.X(0), t.Y(0) + 9.5, "Trennwand: Schlitz von vorn", pt=6.5)
     g.text(t.X(0), t.Y(0) + 12.3, "Seitenansicht, vorn unten", pt=6, c="#666")
 
     # ---------- D4 Rückansicht und Aufhängung M 1:10
-    x4 = 114
+    x4 = 109
     label(g, x4 - 4, R2 + 3.5, "Detail 4 · Aufhängung", "1:10")
     r = View(g, x4, R2 + 14 + H * 0.1, 0.1)
     r.rect(0, 0, B, H, w=0.4)
-    r.rect(FALZ + 0.5, FALZ + 0.5, B - FALZ - 0.5, H - FALZ - 0.5, w=0.2, fill="url(#hatch)")
-    hy = H - 42
-    for hx in (60, B - 60):
-        g.add(f'<circle cx="{r.X(hx):.3f}" cy="{r.Y(hy):.3f}" r="0.9" fill="#fff" stroke="#000" stroke-width="0.25"/>')
-    r.dim_h([0, 60, B - 60, B], H, r.Y(H) - 4)
-    r.dim_v([hy, H], B, r.X(B) + 4, right=True)
-    lines = [("Rückansicht, Fach A1 hier rechts", "#666"), ("2 Bohrungen Ø 5 mm, angesenkt", "#000"),
-             ("Rückwand 431 × 619 × 6 mm", "#000"), ("Furniersperrholz Eiche", "#000")]
+    r.rect(LIP + 0.5, LIP + 0.5, B - LIP - 0.5, H - LIP - 0.5, w=0.2, fill="url(#hatch)")
+    r.rect(LIP + 0.5, HL_Y, LIP + 0.5 + HL_L, HL_Y + HL_H, w=0.3, fill="#E6E6E6")
+    for hx in (BO_X, B - BO_X):
+        g.add(f'<circle cx="{r.X(hx):.3f}" cy="{r.Y(BO_Y):.3f}" r="0.9" fill="#fff" stroke="#000" stroke-width="0.25"/>')
+    r.dim_h([0, BO_X, B - BO_X, B], H, r.Y(H) - 4)
+    r.dim_v([BO_Y, H], B, r.X(B) + 4, right=True)
+    lines = [("Rückansicht, Fach A1 hier rechts", "#666"),
+             ("Aufhängeleiste Eiche 444 × 40 × 6 mm", "#000"),
+             ("2 Bohrungen Ø 5 mm, angesenkt", "#000")]
     for i, (t_, col) in enumerate(lines):
-        g.text(r.X(0), r.Y(0) + 5 + i * 2.9, t_, pt=6.5 if col == "#000" else 6, c=col)
+        g.text(r.X(0), r.Y(0) + 4.5 + i * 2.9, t_, pt=6.5 if col == "#000" else 6, c=col)
     return g.render()
 
 
@@ -344,7 +353,7 @@ def page2():
 def part(g, top, title, n, L, W, dims, slots, slot_from, notch=False, frame=False, info=""):
     s = 0.2
     v = View(g, 8, top + 16 + W * s, s)   # x = Länge, y = Tiefe, vorn unten, hinten oben
-    g.text(0, top + 3, f'{title}<tspan fill="#666" font-weight="300"> · {n} Stück · {fmt(L)} × {fmt(W)} × 12 mm · M 1:5</tspan>',
+    g.text(0, top + 3, f'{title}<tspan fill="#666" font-weight="300"> · {n} Stück · {fmt(L)} × {fmt(W)} × {fmt(T)} mm · M 1:5</tspan>',
            pt=8, weight=500)
     if info:
         g.text(0, top + 6.6, info, pt=6.5, c="#666")
@@ -366,11 +375,11 @@ def part(g, top, title, n, L, W, dims, slots, slot_from, notch=False, frame=Fals
     if frame:
         v.line(T, 0, T, W, w=0.2, dash="1.2 0.6")
         v.line(L - T, 0, L - T, W, w=0.2, dash="1.2 0.6")
-        v.line(0, W - FALZ, L, W - FALZ, w=0.2, dash="1.2 0.6")
+        v.line(0, W - FT, L, W - FT, w=0.2, dash="1.2 0.6")
     v.dim_h(dims, W, v.Y(W) - 3.5)
     v.dim_h([0, L], 0, v.Y(0) + 4, below=True)
     if frame:
-        v.dim_v([0, STOP, W - FALZ, W], L, v.X(L) + 4, right=True, shift={0: -1.6, 2: 1.4})
+        v.dim_v([0, STOP, W - FT, W], L, v.X(L) + 4, right=True, shift={0: -1.6})
     elif notch:
         lab = [0, STOP, SL, W] if slot_from == "vorn" else [0, STOP, W - SL, W]
         v.dim_v(lab, L, v.X(L) + 4, right=True, shift={0: -1.6})
@@ -380,22 +389,17 @@ def part(g, top, title, n, L, W, dims, slots, slot_from, notch=False, frame=Fals
 
 def page3():
     g = Svg(165, 206)
-    pos_s = [124 + i * 124 for i in range(4)]
-    part(g, 0, "Pos. 1 · Seite", 2, H, D,
-         [0, 124, 136, 248, 260, 372, 384, 496, 508, H], [(p, p + T) for p in pos_s], "nut", frame=True,
-         info="Innenseite: Gehrung 45° beidseitig (gestrichelt Innenkante), Falz 6 × 6 hinten, Nuten 12 × 4 gestoppt")
-    pos_b = [108, 216, 324]
-    part(g, 52, "Pos. 2 · Boden und Deckel", 2, B, D,
-         [0, 108, 120, 216, 228, 324, 336, B], [(p, p + T) for p in pos_b], "nut", frame=True,
-         info="wie Pos. 1, Nuten für die Trennwände")
-    pos_f = [DIV_X[i] - T + NUT for i in range(3)]          # 100, 208, 316
-    part(g, 104, "Pos. 3 · Fachboden", 4, LF, DI,
-         [0] + sum([[p, p + T] for p in pos_f], []) + [LF], [(p, p + T) for p in pos_f], "hinten", notch=True,
-         info="3 Schlitze 12 × 49,5 von hinten, vorn an beiden Enden Ausklinkung 4 × 5")
-    pos_t = [SHF_Y[i] - T + NUT for i in range(4)]          # 116, 240, 364, 488
-    part(g, 156, "Pos. 4 · Trennwand", 3, LT, DI,
-         [0] + sum([[p, p + T] for p in pos_t], []) + [LT], [(p, p + T) for p in pos_t], "vorn", notch=True,
-         info="4 Schlitze 12 × 49,5 von vorn, vorn an beiden Enden Ausklinkung 4 × 5")
+    chain = lambda pos, L, off: [0] + sum([[p - off, p - off + T] for p in pos], []) + [L]
+    part(g, 0, "Pos. 1 · Seite", 2, H, D, chain(SHF_Y, H, 0), [(p, p + T) for p in SHF_Y], "nut", frame=True,
+         info="Innenseite: Gehrung 45° beidseitig (gestrichelt Innenkante), Falz 6 × 12 hinten, Nuten 11 × 4 gestoppt")
+    part(g, 52, "Pos. 2 · Boden und Deckel", 2, B, D, chain(DIV_X, B, 0), [(p, p + T) for p in DIV_X], "nut",
+         frame=True, info="wie Pos. 1, Nuten für die Trennwände")
+    pf = [x - T + NUT for x in DIV_X]
+    part(g, 104, "Pos. 3 · Fachboden", 4, LF, DI, chain(pf, LF, 0), [(p, p + T) for p in pf], "hinten", notch=True,
+         info="3 Schlitze 11 × 50 von hinten, vorn an beiden Enden Ausklinkung 4 × 5")
+    pt_ = [y - T + NUT for y in SHF_Y]
+    part(g, 156, "Pos. 4 · Trennwand", 3, LT, DI, chain(pt_, LT, 0), [(p, p + T) for p in pt_], "vorn", notch=True,
+         info="4 Schlitze 11 × 50 von vorn, vorn an beiden Enden Ausklinkung 4 × 5")
     return g.render()
 
 
@@ -446,7 +450,7 @@ td.n{font-size:8pt;color:#666;white-space:nowrap}
 td.r,th.r{text-align:right;white-space:nowrap}
 tr.band td{background:#000 !important;color:#fff;font-size:8.5pt;font-weight:700}
 ol{margin:0;padding-left:5mm}
-ol li{margin:0 0 1mm 0;padding-left:1mm}
+ol li{margin:0 0 0.8mm 0;padding-left:1mm}
 .hint{font-size:8pt;color:#666;margin-top:4mm}
 .hint b{font-weight:500;color:#666}
 .small{font-size:7pt;font-weight:300;color:#666;margin-top:3mm;line-height:1.4}
@@ -454,6 +458,9 @@ ol li{margin:0 0 1mm 0;padding-left:1mm}
 
 
 def page(n, total, body):
+    if LOGO == "-":  # privater Werkplan ohne Bürokopf
+        return f"""<div class="page"><div class="main" style="top:18mm">{body}</div>
+<div class="foot"><span>{DATUM}</span><span>Seite {n} von {total}</span></div></div>"""
     return f"""<div class="page">
 <div class="head"><div>{logo()}</div>
 <div class="contact">Schlossstraße 251 · 41238 Mönchengladbach<br>
@@ -465,28 +472,29 @@ def page(n, total, body):
 
 P1 = f"""<h1>Kopregal mit 20 Fächern · Bauanleitung</h1>
 <p class="sub">Wandregal nach Art eines Setzkastens · Eiche massiv, geölt · Werkplan für die Schreinerei</p>
-<div class="kz"><div><span class="l">Außenmaß B × H × T</span><span class="v">444 × 632 × 105 mm</span></div>
+<div class="kz"><div><span class="l">Außenmaß B × H × T</span><span class="v">455 × 666 × 112 mm</span></div>
 <div><span class="l">Fächer</span><span class="v">20 (4 × 5)</span></div>
-<div><span class="l">Lichtmaß je Fach</span><span class="v">96 × 112 × 99 mm</span></div>
+<div><span class="l">Lichtmaß je Fach</span><span class="v">100 × 120 × 100 mm</span></div>
 <div><span class="l">Gewicht</span><span class="v">ca. 6 kg</span></div></div>
 {page1()}
-<p class="hint" style="margin-top:2mm"><b>Hinweis</b> Außenmaße und Fächeranzahl angelehnt an die veröffentlichten Angaben des Kopregals SÆTTER 5
-(Sætter Copenhagen; dänische Produktseite 44 × 63 × 10,5 cm, 20 Fächer). Konstruktion, Holzverbindungen und Detailmaße sind eine eigene Ausarbeitung
-und keine Herstellerangabe. Alle Maße in mm.</p>"""
+<p class="hint" style="margin-top:2mm"><b>Hinweis</b> Außen- und Fachmaße nach Herstellerangabe zum Kopregal SÆTTER 5 (saetter.dk: 45,5 × 66,7 × 11,2 cm,
+Fach 10 × 12 × 10 cm). Daraus errechnet sich die Materialdicke 11 mm; Höhe 666 mm (Herstellerangabe gerundet). Konstruktion und Holzverbindungen sind eine
+eigene Ausarbeitung. Alle Maße in mm.</p>"""
 
 P2 = page2()
 P3 = f"""{page3()}
 <p class="hint"><b>Hinweis</b> Alle Maße in mm, Fertigmaße. Teile gezeichnet mit Blick auf die Innenseite bzw. Oberseite, Vorderkante unten.
-Grau gefüllt: gestoppte Nut 12 × 4 mm. Schlitze auf Passung herstellen: Teile sollen sich mit leichtem Druck stecken lassen;
+Grau gefüllt: gestoppte Nut 11 × 4 mm. Schlitze auf Passung herstellen: Teile sollen sich mit leichtem Druck stecken lassen;
 maßgeblich ist die tatsächlich gehobelte Materialdicke.</p>"""
 
 ROWS_T = [
-    ("1", "Seite", "2", "632", "105", "12", "Eiche massiv", "Gehrung, Falz, 4 Nuten"),
-    ("2", "Boden, Deckel", "2", "444", "105", "12", "Eiche massiv", "Gehrung, Falz, 3 Nuten"),
-    ("3", "Fachboden", "4", "428", "99", "12", "Eiche massiv", "3 Schlitze hinten, Ausklinkung"),
-    ("4", "Trennwand", "3", "616", "99", "12", "Eiche massiv", "4 Schlitze vorn, Ausklinkung"),
-    ("5", "Rückwand", "1", "619", "431", "6", "Sperrholz Eiche", "2 Bohrungen Ø 5 mm"),
-    ("6", "Gehrungsfeder", "12", "20", "20", "3", "Eiche massiv", "Dreieck, bündig schneiden"),
+    ("1", "Seite", "2", "666", "112", "11", "Eiche massiv", "Gehrung, Falz, 4 Nuten"),
+    ("2", "Boden, Deckel", "2", "455", "112", "11", "Eiche massiv", "Gehrung, Falz, 3 Nuten"),
+    ("3", "Fachboden", "4", "441", "100", "11", "Eiche massiv", "3 Schlitze hinten, Ausklinkung"),
+    ("4", "Trennwand", "3", "652", "100", "11", "Eiche massiv", "4 Schlitze vorn, Ausklinkung"),
+    ("5", "Rückwand", "1", "655", "444", "6", "Sperrholz Eiche", "im Falz, geleimt und gestiftet"),
+    ("6", "Aufhängeleiste", "1", "444", "40", "6", "Eiche massiv", "2 Bohrungen Ø 5 mm"),
+    ("7", "Gehrungsfeder", "12", "20", "20", "3", "Eiche massiv", "Dreieck, bündig schneiden"),
 ]
 tbl = "".join(f'<tr><td class="n">{r[0]}</td><td>{r[1]}</td><td class="r">{r[2]}</td><td class="r">{r[3]}</td>'
               f'<td class="r">{r[4]}</td><td class="r">{r[5]}</td><td>{r[6]}</td><td>{r[7]}</td></tr>' for r in ROWS_T)
@@ -496,28 +504,26 @@ P4 = f"""<h1 style="font-size:12pt">Stückliste und Arbeitsablauf</h1>
 <h2 style="margin-top:0">1. Stückliste</h2>
 <table><thead><tr><th>Pos.</th><th>Bauteil</th><th class="r">Anz.</th><th class="r">Länge</th><th class="r">Breite</th>
 <th class="r">Dicke</th><th>Material</th><th>Bearbeitung</th></tr></thead><tbody>{tbl}</tbody></table>
-<p style="margin-top:2.5mm;font-size:8pt;color:#666">Massivholz netto ca. 0,58 m² in 12 mm, mit Verschnitt ca. 0,8 m² einplanen. Hilfsstoffe: Holzleim D3,
+<p style="margin-top:2.5mm;font-size:8pt;color:#666">Massivholz netto ca. 0,62 m² in 11 mm, mit Verschnitt ca. 0,85 m² einplanen. Hilfsstoffe: Holzleim D3,
 Stifte 1,2 × 18 mm, Hartwachsöl farblos, 2 Senkkopfschrauben 5 × 60 mm mit Dübeln passend zum Wanduntergrund.</p>
 <h2>2. Arbeitsablauf</h2>
 <ol>
-<li>Eiche astarm, technisch getrocknet (8 bis 10 % Holzfeuchte), einige Tage in der Werkstatt akklimatisieren. Alle Teile in einem Durchgang auf 12,0 mm dickenhobeln.</li>
+<li>Eiche astarm, technisch getrocknet (8 bis 10 % Holzfeuchte), einige Tage in der Werkstatt akklimatisieren. Alle Teile in einem Durchgang auf 11,0 mm dickenhobeln.</li>
 <li>Zuschnitt nach Stückliste. Seiten, Boden und Deckel möglichst fortlaufend aus einem Brett, damit die Maserung um die Ecken läuft. Gehrungen 45° auf Außenlänge.</li>
-<li>Falz 6 × 6 mm an der Hinterkante innen an allen vier Rahmenteilen durchlaufend fräsen; er läuft in der Gehrung sauber aus.</li>
-<li>Nuten 12 × 4 mm in Seiten, Boden und Deckel nach Pos. 1 und 2 von hinten fräsen, 5 mm vor der Vorderkante stoppen und das Nutende eckig ausstechen.</li>
-<li>Fachböden und Trennwände: vorn an beiden Enden 4 × 5 mm ausklinken, Kreuzschlitze 12 × 49,5 mm herstellen (Fachböden von hinten, Trennwände von vorn). Probestecken.</li>
+<li>Falz 6 × 12 mm (6 mm breit, 12 mm tief von hinten) an der Hinterkante innen an allen vier Rahmenteilen durchlaufend fräsen; er läuft in der Gehrung sauber aus.</li>
+<li>Nuten 11 × 4 mm in Seiten, Boden und Deckel nach Pos. 1 und 2 von hinten fräsen, 5 mm vor der Vorderkante stoppen und das Nutende eckig ausstechen.</li>
+<li>Fachböden und Trennwände: vorn an beiden Enden 4 × 5 mm ausklinken, Kreuzschlitze 11 × 50 mm herstellen (Fachböden von hinten, Trennwände von vorn). Probestecken.</li>
 <li>Trockenmontage des gesamten Korpus mit Gitter, Passungen nacharbeiten. Alle Innenflächen vor dem Verleimen fertig schleifen (Korn 120, 180), Kanten leicht brechen.</li>
-<li>Gitter zusammenstecken (Schlitze sparsam geleimt), in den Rahmen einsetzen, Gehrungen und Nuten leimen und mit Bandspanner spannen. Diagonalen prüfen: Soll je 772,4 mm.</li>
-<li>Nach dem Abbinden je Ecke 3 Gehrungsfedern einsägen (Schlitten 45°, Federmitten 15 / 52,5 / 90 mm ab Vorderkante, Schenkel 12 mm), Federn einleimen, bündig schneiden und schleifen.</li>
-<li>Rückwand einpassen, in den Falz leimen und mit Stiften befestigen, zusätzlich auf die Hinterkanten von Fachböden und Trennwänden stiften. Bohrungen für die Aufhängung nach Detail 4.</li>
-<li>Oberfläche: Hartwachsöl farblos in zwei Aufträgen, Zwischenschliff Korn 240. Für eine helle, matte Optik alternativ Seifenbehandlung.</li>
-<li>Montage: Regal mit Wasserwaage ausrichten und mit 2 Schrauben 5 × 60 mm durch die Rückwand in den Fächern A1 und D1 befestigen; Dübel nach Wanduntergrund wählen.</li>
+<li>Gitter zusammenstecken (Schlitze sparsam geleimt), in den Rahmen einsetzen, Gehrungen und Nuten leimen und mit Bandspanner spannen. Diagonalen prüfen: Soll je 806,6 mm.</li>
+<li>Nach dem Abbinden je Ecke 3 Gehrungsfedern einsägen (Schlitten 45°, Federmitten 15 / 56 / 97 mm ab Vorderkante, Schenkel 11 mm), Federn einleimen, bündig schneiden und schleifen.</li>
+<li>Rückwand in den Falz leimen und stiften, auch auf Fachböden und Trennwände; hinten bleibt eine 6 mm tiefe Fuge. Aufhängeleiste oben in die Fuge leimen, Bohrungen nach Detail 4.</li>
+<li>Oberfläche: Hartwachsöl farblos in zwei Aufträgen, Zwischenschliff Korn 240.</li>
+<li>Montage: Regal mit Wasserwaage ausrichten und mit 2 Schrauben 5 × 60 mm durch Rückwand und Aufhängeleiste in den Fächern A1 und D1 befestigen; Dübel nach Wanduntergrund wählen.</li>
 </ol>
-<p class="hint"><b>Hinweis</b> Die englischen Produktseiten des Herstellers nennen abweichend 45,5 × 66,7 × 11,2 cm; die Herstellerseite selbst war bei der Bearbeitung
-nicht direkt abrufbar. Der Plan ist für einen Nachbau zum privaten Gebrauch gedacht; ein gewerblicher Nachbau oder Verkauf kann Design- oder Urheberrechte berühren.
-Maße vor der Fertigung am Material prüfen; Befestigung und Tragfähigkeit der Wand liegen beim Ausführenden.</p>
-<p class="small">Quellen: saetter.dk/products/saetter-5 · saetter.dk/en/products/saetter-5-natur-kopreol-saettekasse ·
-saetter.dk/en/products/saetter-5-louisiana-x-saetter-copenhagen · skandinaviskkunst.com/product/louisiana-x-saetter-5-kop-reol
-(abgerufen über Websuche am {DATUM}).</p>"""
+<p class="hint"><b>Hinweis</b> Maßgrundlage ist die Herstellerangabe auf saetter.dk (Bildschirmfoto der Produktseite, {DATUM}); die dänische
+Produktseite nennt abweichend 44 × 63 × 10,5 cm. Konstruktion, Verbindungen und Aufhängung sind eine eigene Ausarbeitung. Nachbau nur zum privaten Gebrauch;
+ein gewerblicher Nachbau kann Design- oder Urheberrechte berühren. Befestigung und Tragfähigkeit der Wand liegen beim Ausführenden.</p>
+<p class="small">Quellen: saetter.dk/en/products/saetter-5-kopreol-saettekasse (Bildschirmfoto) · saetter.dk/products/saetter-5 (Websuche, {DATUM}).</p>"""
 
 pages = [P1, P2, P3, P4]
 html = (f"<!DOCTYPE html><html lang='de'><head><meta charset='utf-8'><title>Kopregal 20 Fächer · Bauanleitung</title>"
